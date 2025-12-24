@@ -19,6 +19,11 @@
 
 #define BLOCK_HEIGHT 2
 
+#define IMAGE_DIR "images/"
+#define CHANGE_INTERVAL 900000UL  // 15 minutes
+
+unsigned long lastChangeTime = 0;
+
 Adafruit_ST7735 tft = Adafruit_ST7735(TFT_CS, TFT_RS, TFT_RST);
 
 void displayRawImage(const char* filename, int x0, int y0) {
@@ -28,33 +33,25 @@ void displayRawImage(const char* filename, int x0, int y0) {
         return;
     }
 
-    // 使用單一緩衝區，大小為 寬度 * 區塊高度 * 2 bytes
-    // 這樣比原本的寫法更省記憶體，允許我們一次讀更多行
     uint16_t buffer[IMG_WIDTH * BLOCK_HEIGHT];
 
     int rowsRemaining = IMG_HEIGHT;
     int currentY = y0;
 
     while (rowsRemaining > 0) {
-        // 計算這次要處理幾行
         int rowsToRead = (rowsRemaining > BLOCK_HEIGHT) ? BLOCK_HEIGHT : rowsRemaining;
         int bytesToRead = rowsToRead * IMG_WIDTH * 2;
 
-        // 直接讀入 buffer (轉型為 uint8_t* 以便讀取 bytes)
         int bytesRead = file.read((uint8_t*)buffer, bytesToRead);
 
         if (bytesRead == 0) break;
 
         int pixelsRead = bytesRead / 2;
-
-        // 原地進行高低位元組交換 (Big Endian -> Little Endian)
-        // 這是為了適應 ST7735 的顏色格式，同時避免使用額外的 rawBuffer
         for (int i = 0; i < pixelsRead; i++) {
             uint16_t val = buffer[i];
             buffer[i] = (val << 8) | (val >> 8);
         }
 
-        // 一次繪製多行區塊
         tft.drawRGBBitmap(x0, currentY, buffer, IMG_WIDTH, rowsToRead);
 
         currentY += rowsToRead;
@@ -63,6 +60,58 @@ void displayRawImage(const char* filename, int x0, int y0) {
 
     file.close();
 }
+
+bool isRawFile(const char* name) {
+    int len = strlen(name);
+    if (len < 4) return false;
+    return strcmp(name + len - 4, ".raw") == 0;
+}
+
+bool getRandomImage(char* outPath, size_t outSize) {
+    File dir = SD.open(IMAGE_DIR);
+    if (!dir) {
+        Serial.println("Failed to open images directory");
+        return false;
+    }
+
+    // First scan: count raw files
+    int count = 0;
+    File entry;
+    while ((entry = dir.openNextFile())) {
+        if (!entry.isDirectory() && isRawFile(entry.name())) {
+            count++;
+        }
+        entry.close();
+    }
+
+    if (count == 0) {
+        Serial.println("No raw images found");
+        dir.close();
+        return false;
+    }
+
+    int target = random(count);
+
+    // Rescan to get the target file
+    dir.rewindDirectory();
+    int index = 0;
+    while ((entry = dir.openNextFile())) {
+        if (!entry.isDirectory() && isRawFile(entry.name())) {
+            if (index == target) {
+                snprintf(outPath, outSize, "%s/%s", IMAGE_DIR, entry.name());
+                entry.close();
+                dir.close();
+                return true;
+            }
+            index++;
+        }
+        entry.close();
+    }
+
+    dir.close();
+    return false;
+}
+
 
 void setup() {
     Serial.begin(9600);
@@ -76,21 +125,22 @@ void setup() {
         while (1);
     }
     Serial.println("SD init OK");
+
+    randomSeed(analogRead(A0));
 }
 
 void loop() {
-  unsigned long start = millis();
+    unsigned long now = millis();
 
-  // 顯示第一張
-  displayRawImage("images/test.raw", 0, 0);
+    if (now - lastChangeTime >= CHANGE_INTERVAL || lastChangeTime == 0) {
+        lastChangeTime = now;
 
-  // 顯示第二張
-  displayRawImage("images/test2.raw", 0, 0);
+        char imagePath[40];
+        if (getRandomImage(imagePath, sizeof(imagePath))) {
+            Serial.print("Displaying: ");
+            Serial.println(imagePath);
 
-  unsigned long end = millis();
-  float fps = 1000.0 / (end - start);  // 一個 loop 的 FPS
-  Serial.print("FPS: ");
-  Serial.println(fps);
-
-  delay(500); // 可選，讓 Serial 輸出看得清楚
+            displayRawImage(imagePath, 0, 0);
+        }
+    }
 }
