@@ -19,10 +19,12 @@
 
 #define BLOCK_HEIGHT 2
 
-#define IMAGE_DIR "images/"
+#define IMAGE_DIR "images"
 #define CHANGE_INTERVAL 900000UL  // 15 minutes
+// #define CHANGE_INTERVAL 3000UL     // 3 seconds for testing
 
 unsigned long lastChangeTime = 0;
+int currentImageIndex = 0;
 
 Adafruit_ST7735 tft = Adafruit_ST7735(TFT_CS, TFT_RS, TFT_RST);
 
@@ -61,58 +63,6 @@ void displayRawImage(const char* filename, int x0, int y0) {
     file.close();
 }
 
-bool isRawFile(const char* name) {
-    int len = strlen(name);
-    if (len < 4) return false;
-    return strcmp(name + len - 4, ".raw") == 0;
-}
-
-bool getRandomImage(char* outPath, size_t outSize) {
-    File dir = SD.open(IMAGE_DIR);
-    if (!dir) {
-        Serial.println("Failed to open images directory");
-        return false;
-    }
-
-    // First scan: count raw files
-    int count = 0;
-    File entry;
-    while ((entry = dir.openNextFile())) {
-        if (!entry.isDirectory() && isRawFile(entry.name())) {
-            count++;
-        }
-        entry.close();
-    }
-
-    if (count == 0) {
-        Serial.println("No raw images found");
-        dir.close();
-        return false;
-    }
-
-    int target = random(count);
-
-    // Rescan to get the target file
-    dir.rewindDirectory();
-    int index = 0;
-    while ((entry = dir.openNextFile())) {
-        if (!entry.isDirectory() && isRawFile(entry.name())) {
-            if (index == target) {
-                snprintf(outPath, outSize, "%s/%s", IMAGE_DIR, entry.name());
-                entry.close();
-                dir.close();
-                return true;
-            }
-            index++;
-        }
-        entry.close();
-    }
-
-    dir.close();
-    return false;
-}
-
-
 void setup() {
     Serial.begin(9600);
     tft.initR(INITR_BLACKTAB);  // TFT 初始化
@@ -129,18 +79,82 @@ void setup() {
     randomSeed(analogRead(A0));
 }
 
+const char* image_list[] = {
+    "images/0.raw",
+    "images/1.raw",
+    "images/2.raw",
+    "images/3.raw",
+    "images/4.raw",
+    "images/5.raw",
+    "images/6.raw",
+    "images/7.raw",
+    "images/8.raw",
+    "images/9.raw",
+    "images/10.raw",
+    "images/11.raw",
+    "images/12.raw",
+    "images/13.raw",
+    "images/14.raw",
+    "images/15.raw",
+    "images/16.raw",
+    "images/17.raw",
+    "images/18.raw",
+};
+
+const int IMAGE_COUNT = sizeof(image_list) / sizeof(image_list[0]);
+
 void loop() {
-    unsigned long now = millis();
+    displayRawImage("images/1.raw", 0, 0);
+    delay(CHANGE_INTERVAL);
 
-    if (now - lastChangeTime >= CHANGE_INTERVAL || lastChangeTime == 0) {
-        lastChangeTime = now;
+    displayRawImage("images/2.raw", 0, 0);
+    delay(CHANGE_INTERVAL);
 
-        char imagePath[40];
-        if (getRandomImage(imagePath, sizeof(imagePath))) {
-            Serial.print("Displaying: ");
-            Serial.println(imagePath);
+    displayRawImage("images/3.raw", 0, 0);
+    delay(CHANGE_INTERVAL);
 
-            displayRawImage(imagePath, 0, 0);
-        }
-    }
+    displayRawImage("images/4.raw", 0, 0);
+    delay(CHANGE_INTERVAL);
+
+    displayRawImage("images/5.raw", 0, 0);
+    delay(CHANGE_INTERVAL);
+
+    displayRawImage("images/6.raw", 0, 0);
+    delay(CHANGE_INTERVAL);
+
+    displayRawImage("images/7.raw", 0, 0);
+    delay(CHANGE_INTERVAL);
+
+    displayRawImage("images/8.raw", 0, 0);
+    delay(CHANGE_INTERVAL);
+
+    displayRawImage("images/9.raw", 0, 0);
+    delay(CHANGE_INTERVAL);
+
+    displayRawImage("images/10.raw", 0, 0);
+    delay(CHANGE_INTERVAL);
+
+    displayRawImage("images/11.raw", 0, 0);
+    delay(CHANGE_INTERVAL);
+
+    displayRawImage("images/12.raw", 0, 0);
+    delay(CHANGE_INTERVAL);
+
+    displayRawImage("images/13.raw", 0, 0);
+    delay(CHANGE_INTERVAL);
+
+    displayRawImage("images/14.raw", 0, 0);
+    delay(CHANGE_INTERVAL);
+
+    displayRawImage("images/15.raw", 0, 0);
+    delay(CHANGE_INTERVAL);
+
+    displayRawImage("images/16.raw", 0, 0);
+    delay(CHANGE_INTERVAL);
+
+    displayRawImage("images/17.raw", 0, 0);
+    delay(CHANGE_INTERVAL);
+
+    displayRawImage("images/18.raw", 0, 0);
+    delay(CHANGE_INTERVAL);
 }
